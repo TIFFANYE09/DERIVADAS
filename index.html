@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <title>Derivador de Funciones</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      background: #f2f2f2;
+      padding: 20px;
+    }
+
+    .container {
+      background: white;
+      padding: 30px;
+      border-radius: 10px;
+      max-width: 800px;
+      margin: auto;
+    }
+
+    input[type="text"] {
+      width: 100%;
+      padding: 8px;
+      margin: 10px 0;
+      font-size: 16px;
+    }
+
+    button {
+      padding: 10px 15px;
+      font-size: 16px;
+      cursor: pointer;
+      background: #4CAF50;
+      color: white;
+      border: none;
+      margin-top: 10px;
+      border-radius: 5px;
+    }
+
+    table {
+      width: 100%;
+      margin-top: 10px;
+      border-collapse: collapse;
+    }
+
+    th, td {
+      border: 1px solid #ccc;
+      padding: 8px;
+      text-align: center;
+    }
+
+    code {
+      background: #eee;
+      padding: 2px 4px;
+      border-radius: 4px;
+      display: block;
+      margin: 5px 0;
+      white-space: pre-wrap;
+    }
+  </style>
+
+  <!-- Librerías -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/mathjs/11.11.1/math.min.js"></script>
+  <script src="https://cdn.plot.ly/plotly-latest.min.js"></script>
+  <script src="https://html2canvas.hertzen.com/dist/html2canvas.min.js"></script>
+</head>
+<body>
+  <div class="container">
+    <h1>🧮 Aplicación de Derivación</h1>
+    
+    <label for="funcion">Ingresa una función (en x):</label>
+    <input type="text" id="funcion" placeholder="Ej: x^2 + 3*x - 4">
+    <button onclick="procesar()">Derivar</button>
+
+    <div id="resultados" style="margin-top: 20px;">
+      <h2>📋 Resultados</h2>
+
+      <h3>⚡ Proceso corto (con regla de derivación):</h3>
+      <p><strong>Derivada:</strong> <span id="proceso-corto"></span></p>
+      <p><strong>Igualada a 0:</strong> <span id="igualacion"></span></p>
+
+      <h3>🧠 Proceso largo (usando límite):</h3>
+      <code id="proceso-limite"></code>
+
+      <h3>📊 Tabla de valores</h3>
+      <table id="tabla-valores">
+        <thead>
+          <tr><th>x</th><th>f(x)</th><th>f'(x)</th></tr>
+        </thead>
+        <tbody></tbody>
+      </table>
+
+      <h3>📈 Gráfica</h3>
+      <div id="grafica" style="width:100%;height:400px;"></div>
+      <button onclick="descargarGrafica()">📥 Descargar gráfica</button>
+    </div>
+  </div>
+
+  <script>
+    function procesar() {
+      const expresion = document.getElementById("funcion").value;
+      try {
+        const parsed = math.parse(expresion);
+        const derivada = math.derivative(parsed, 'x');
+
+        // Mostrar proceso corto
+        const procesoCorto = derivada.toString();
+        document.getElementById("proceso-corto").innerText = procesoCorto;
+
+        // Igualar a 0
+        document.getElementById("igualacion").innerText = `${procesoCorto} = 0`;
+
+        // Mostrar proceso con límite
+        const f_x = math.parse(expresion);
+        const f_xh = math.parse(expresion.replace(/x/g, '(x + h)'));
+        const diferencia = math.simplify(`(${f_xh.toString()}) - (${f_x.toString()})`);
+        const cociente = math.simplify(`(${diferencia.toString()}) / h`);
+        const limite = `lim(h→0) [ (${cociente.toString()}) ]`;
+
+        document.getElementById("proceso-limite").innerText = 
+          `f'(x) = lim(h → 0) [(f(x + h) - f(x)) / h]
+= lim(h → 0) [(${f_xh.toString()} - (${f_x.toString()})) / h]
+= lim(h → 0) [${diferencia.toString()} / h]
+= lim(h → 0) [${cociente.toString()}]
+≈ ${procesoCorto}`;
+
+        // Tabla de valores
+        const tabla = document.querySelector("#tabla-valores tbody");
+        tabla.innerHTML = "";
+        const f = parsed.compile();
+        const df = derivada.compile();
+
+        for (let x = -5; x <= 5; x++) {
+          const fx = f.evaluate({ x });
+          const dfx = df.evaluate({ x });
+          tabla.innerHTML += `<tr><td>${x}</td><td>${fx.toFixed(2)}</td><td>${dfx.toFixed(2)}</td></tr>`;
+        }
+
+        // Gráfica
+        const xVals = math.range(-10, 10, 0.1).toArray();
+        const yOriginal = xVals.map(x => f.evaluate({ x }));
+        const yDerivada = xVals.map(x => df.evaluate({ x }));
+
+        const datos = [
+          {
+            x: xVals,
+            y: yOriginal,
+            mode: 'lines',
+            name: 'f(x)',
+            line: { color: 'blue' }
+          },
+          {
+            x: xVals,
+            y: yDerivada,
+            mode: 'lines',
+            name: "f'(x)",
+            line: { color: 'red', dash: 'dot' }
+          }
+        ];
+
+        Plotly.newPlot('grafica', datos, {
+          title: 'Gráfica de la función y su derivada',
+          xaxis: { title: 'x' },
+          yaxis: { title: 'y' }
+        });
+
+      } catch (err) {
+        alert("⚠️ Error en la función. Asegúrate de escribirla correctamente. Ejemplo: x^2 + 3*x - 4");
+        console.error(err);
+      }
+    }
+
+    function descargarGrafica() {
+      const grafica = document.getElementById("grafica");
+      html2canvas(grafica).then(canvas => {
+        const link = document.createElement('a');
+        link.download = 'grafica.png';
+        link.href = canvas.toDataURL();
+        link.click();
+      });
+    }
+  </script>
+</body>
+</html>
